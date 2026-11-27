@@ -2,9 +2,9 @@
 document.addEventListener('DOMContentLoaded', () => {
   'use strict';
   const tg = window.Telegram?.WebApp || null;
-  // Contact de commande TatoTalk (les liens sociaux Telegram sont conservés).
-  const ORDER_TATO_USERNAME = 'BP_OWNER';
-  const ORDER_TATO_URL = `https://tato.im/${ORDER_TATO_USERNAME}`;
+  // Conversation destinataire des commandes sur Telegram.
+  const ORDER_TELEGRAM_USERNAME = 'BP_OWNER';
+  const ORDER_TELEGRAM_URL = `https://t.me/${ORDER_TELEGRAM_USERNAME}`;
   const money = value => `${Number(value || 0).toFixed(2).replace('.', ',')} €`;
   const safe = text => String(text ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const $ = id => document.getElementById(id);
@@ -688,61 +688,39 @@ document.addEventListener('DOMContentLoaded', () => {
       vibrate();notify('Récapitulatif copié ✓');
     } catch(_) {notify('Copie impossible sur cet appareil.');}
   }
-  function sendTatoOrder() {
+  function sendTelegramOrder() {
     if (!cart.length) { notify('Ton panier est vide.'); return; }
     const message = formatOrderMessage();
+    const base = ORDER_TELEGRAM_URL;
 
-    // TatoTalk : pas de paramètre officiel de préremplissage confirmé pour un profil.
-    // On copie donc la commande AVANT d'ouvrir le profil TatoTalk.
-    // execCommand reste utile dans certaines WebViews mobiles, car il est synchrone.
-    let copied = false;
-    const textarea = document.createElement('textarea');
-    textarea.value = message;
-    textarea.setAttribute('readonly', '');
-    textarea.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;pointer-events:none';
-    document.body.appendChild(textarea);
-    try {
-      textarea.focus();
-      textarea.select();
-      textarea.setSelectionRange(0, textarea.value.length);
-      copied = document.execCommand('copy');
-    } catch (_) { /* Copier manuellement reste possible. */ }
-    textarea.remove();
-
-    // Repli sur l'API moderne si la copie synchrone n'a pas fonctionné.
-    if (!copied && navigator.clipboard?.writeText) {
-      try {
-        navigator.clipboard.writeText(message)
-          .then(() => notify('Commande copiée ! Colle-la dans TatoTalk puis envoie.'))
-          .catch(() => notify('Copie bloquée : utilise « Copier le récapitulatif ».'));
-      } catch (_) { notify('Utilise « Copier le récapitulatif ».'); }
-    } else if (copied) {
-      notify('Commande copiée ! Colle-la dans TatoTalk puis envoie.');
-    } else {
-      notify('Utilise « Copier le récapitulatif » si nécessaire.');
+    // Lien officiel Telegram : le paramètre text remplit le brouillon
+    // de la conversation, sans envoyer de message sans accord du client.
+    const canPrefill = Array.from(message).length <= 3900;
+    const url = canPrefill ? `${base}?text=${encodeURIComponent(message)}` : base;
+    if (!canPrefill) {
+      copyText(message);
+      notify('Commande trop longue pour un lien : copie-la et colle-la dans Telegram.');
     }
 
-    // Lien web de profil TatoTalk ; ouverture externe depuis la Mini App Telegram.
-    // Si ce profil n’est pas accessible, rechercher @BPCOMMANDE dans TatoTalk.
     try {
-      if (tg?.openLink) tg.openLink(ORDER_TATO_URL);
-      else window.location.href = ORDER_TATO_URL;
+      if (tg?.openTelegramLink) tg.openTelegramLink(url);
+      else window.location.href = url;
     } catch (_) {
-      window.location.href = ORDER_TATO_URL;
+      try { window.location.href = url; }
+      catch (_) { notify('Impossible d’ouvrir Telegram. Utilise « Copier le récapitulatif ».'); }
     }
   }
 
-  // Actualise les textes de la confirmation sans imposer de modifier index.html.
-  function setupTatoCheckoutUI() {
+  function setupTelegramCheckoutUI() {
     const button = $('confirm-order-button');
     if (!button) return;
-    button.innerHTML = '<svg style="width:18px;height:18px"><use href="#i-send"></use></svg> Copier et ouvrir TatoTalk';
+    button.innerHTML = '<svg style="width:18px;height:18px"><use href="#i-send"></use></svg> Envoyer la commande sur Telegram';
     const info = button.closest('.actions-stack')?.previousElementSibling;
     if (info?.classList.contains('small-note')) {
-      info.textContent = `Le récapitulatif sera copié, puis TatoTalk ouvrira @${ORDER_TATO_USERNAME}. Colle la commande dans la conversation et appuie sur Envoyer. Si le profil ne s’ouvre pas, recherche cet identifiant dans TatoTalk.`;
+      info.textContent = `Le récapitulatif s'ouvrira prérempli dans la conversation @${ORDER_TELEGRAM_USERNAME}. Vérifie-le puis appuie sur Envoyer dans Telegram.`;
     }
     const intro = document.querySelector('#page-confirmation .page-heading p');
-    if (intro) intro.textContent = 'Vérifie les détails avant de copier ta commande vers TatoTalk.';
+    if (intro) intro.textContent = 'Vérifie les détails avant de préparer ton message Telegram.';
   }
   function renderContact() {
     $('contact-links-container').innerHTML=contactLinks.map(link=>`<a class="social-link ${link.cls}" href="${safe(link.url)}" target="_blank" rel="noopener noreferrer"><span><span style="font-size:21px">${link.icon}</span>${safe(link.name)}</span><span>↗</span></a>`).join('');
@@ -807,7 +785,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if(closest('#remove-promo-btn')){appliedPromo=null;confirmationPage();return;}
     const pay=closest('.payment-btn');if(pay){paymentMethod=pay.dataset.method;document.querySelectorAll('.payment-btn').forEach(b=>b.classList.toggle('active',b===pay));return;}
-    if(closest('#confirm-order-button')){sendTatoOrder();return;}
+    if(closest('#confirm-order-button')){sendTelegramOrder();return;}
     if(closest('#copy-order-btn')){copyText(formatOrderMessage());return;}
     const acc=closest('.accordion-header');if(acc){const row=acc.closest('.info-item');const open=!row.classList.contains('active');document.querySelectorAll('.info-item').forEach(el=>{el.classList.remove('active');el.querySelector('.accordion-header')?.setAttribute('aria-expanded','false');});row.classList.toggle('active',open);acc.setAttribute('aria-expanded',String(open));return;}
     if(closest('.close-modal') || closest('#image-modal') && !closest('#img-in-modal')){$('image-modal').classList.remove('show');$('image-modal').setAttribute('aria-hidden','true');return;}
@@ -822,7 +800,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   document.addEventListener('keydown',event=>{if(event.key==='Escape'){$('image-modal').classList.remove('show');$('image-modal').setAttribute('aria-hidden','true');}});
   try {tg?.ready();tg?.expand();tg?.setHeaderColor('#1b0d12');tg?.setBackgroundColor('#100c0f');}catch(_){}
-  setupTatoCheckoutUI();
+  setupTelegramCheckoutUI();
   renderFarms();renderContact();renderReviews();updateCartBadge();navigate('page-home');
   // Comme sur l'ancien bot : splash de chargement lors de chaque nouvelle ouverture.
   // On retire le loader uniquement une fois la boutique initialisée.
