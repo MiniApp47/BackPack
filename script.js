@@ -1,17 +1,9 @@
-/* BACKPACK & STASH — HYBRID EDIT v6.2
- * Les anciennes catégories Hash / Fleurs / Extraction sont supprimées.
- * Pour ajouter les références d'une farm, remplir son tableau `products`.
- * Exemple de format (ne pas utiliser de fausses références) :
- * { id:'reference-unique', name:'Nom du produit', image:'Produit.jpg', video:'',
- *   images:['Photo2.jpg', 'Photo3.jpg'], // Photos supplémentaires (facultatif)
- *   description:'Description', promoEligible:false,
- *   tarifs:[{weight:'5g', price:60}, {weight:'10g', price:110}] }
- */
+
 document.addEventListener('DOMContentLoaded', () => {
   'use strict';
   const tg = window.Telegram?.WebApp || null;
   // Contact de commande TatoTalk (les liens sociaux Telegram sont conservés).
-  const ORDER_TATO_USERNAME = 'BPCOMMANDE';
+  const ORDER_TATO_USERNAME = 'BP_OWNER';
   const ORDER_TATO_URL = `https://tato.im/${ORDER_TATO_USERNAME}`;
   const money = value => `${Number(value || 0).toFixed(2).replace('.', ',')} €`;
   const safe = text => String(text ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -416,10 +408,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   ];
   const contactLinks = [
-    {name:'Telegram', url:'https://t.me/+Gbbmzh-zZ4IyZDc0', cls:'telegram', icon:'✈'},
-    {name:'Instagram', url:'https://www.instagram.com/back_packstash?igsh=NDRhZjA2MzJrbWh0',cls:'instagram',icon:'◎'},
+    {name:'Telegram', url:'https://t.me/+a9phSqvT3no1NTBk', cls:'telegram', icon:'✈'},
+/*     {name:'Instagram', url:'https://www.instagram.com/back_packstash?igsh=NDRhZjA2MzJrbWh0',cls:'instagram',icon:'◎'},
     {name:'ShowRoom Instagram', url:'https://www.instagram.com/showroom.backpack?psln=MXdjM2dpYzAzM2Y5aQ==',cls:'instagram',icon:'◎'}
-  ];
+ */  ];
   // Codes d'origine conservés ; seuls les articles promoEligible en bénéficient.
   const validPromoCodes = {
     ACTUPLUG33:{type:'fixed',value:10,appliesTo:'eligible',cumulative:false},
