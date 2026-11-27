@@ -409,9 +409,9 @@ document.addEventListener('DOMContentLoaded', () => {
   ];
   const contactLinks = [
     {name:'Telegram', url:'https://t.me/+a9phSqvT3no1NTBk', cls:'telegram', icon:'✈'},
-/*     {name:'Instagram', url:'https://www.instagram.com/back_packstash?igsh=NDRhZjA2MzJrbWh0',cls:'instagram',icon:'◎'},
+    {name:'Instagram', url:'https://www.instagram.com/back_packstash?igsh=NDRhZjA2MzJrbWh0',cls:'instagram',icon:'◎'},
     {name:'ShowRoom Instagram', url:'https://www.instagram.com/showroom.backpack?psln=MXdjM2dpYzAzM2Y5aQ==',cls:'instagram',icon:'◎'}
- */  ];
+  ];
   // Codes d'origine conservés ; seuls les articles promoEligible en bénéficient.
   const validPromoCodes = {
     ACTUPLUG33:{type:'fixed',value:10,appliesTo:'eligible',cumulative:false},
