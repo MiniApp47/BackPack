@@ -5,6 +5,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // Conversation destinataire des commandes sur Telegram.
   const ORDER_TELEGRAM_USERNAME = 'BP_OWNER';
   const ORDER_TELEGRAM_URL = `https://t.me/${ORDER_TELEGRAM_USERNAME}`;
+  // IMPORTANT : remplacer par ton vrai sous-domaine HTTPS Nginx (voir INSTALLATION.md).
+  const PROMO_API_BASE = 'https://bckpck555544.duckdns.org';
+
   const money = value => `${Number(value || 0).toFixed(2).replace('.', ',')} €`;
   const safe = text => String(text ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const $ = id => document.getElementById(id);
@@ -43,8 +46,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         "description": `PLASMA-STATIC ⚡️`,
                         "tarifs": [
                             { weight: "5g", price: 80 },
-                            { weight: "10g", price: 160 },
-                            { weight: "25g", price: 370 },
+                            { weight: "10g", price: 150 },
+                            { weight: "25g", price: 360 },
                         ]
                     },
          {
@@ -57,8 +60,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         "description": `PLASMA-STATIC ⚡️`,
                         "tarifs": [
                             { weight: "5g", price: 80 },
-                            { weight: "10g", price: 160 },
-                            { weight: "25g", price: 370 },
+                            { weight: "10g", price: 150 },
+                            { weight: "25g", price: 360 },
                         ]
                     },
         {
@@ -70,9 +73,9 @@ document.addEventListener('DOMContentLoaded', () => {
                         "video": "VideoLV.mp4",
                         "description": `STATIC-SIFT 🧤`,
                         "tarifs": [
-                            { weight: "5g", price: 100 },
-                            { weight: "10g", price: 180 },
-                            { weight: "25g", price: 400 },
+                            { weight: "5g", price: 90 },
+                            { weight: "10g", price: 170 },
+                            { weight: "25g", price: 380 },
                         ]
                     },
                     {
@@ -187,8 +190,9 @@ document.addEventListener('DOMContentLoaded', () => {
                         "video": "",
                         "description": `WHOLE PLANT FRESH FROZEN 🧊`,
                         "tarifs": [
-                            { weight: "1G", price: 70 },
-                            { weight: "2G", price: 130 },
+                            { weight: "1G", price: 60 },
+                            { weight: "2G", price: 110 },
+                            { weight: "5G", price: 250 },
                         ]
                     },
          {
@@ -200,8 +204,9 @@ document.addEventListener('DOMContentLoaded', () => {
                         "video": "",
                         "description": `WHOLE PLANT FRESH FROZEN 🧊`,
                         "tarifs": [
-                            { weight: "1G", price: 70 },
-                            { weight: "2G", price: 130 },
+                            { weight: "1G", price: 60 },
+                            { weight: "2G", price: 110 },
+                            { weight: "5G", price: 250 },
                         ]
                     },
          {
@@ -213,8 +218,9 @@ document.addEventListener('DOMContentLoaded', () => {
                         "video": "",
                         "description": `WHOLE PLANT FRESH FROZEN 🧊`,
                         "tarifs": [
-                            { weight: "1G", price: 70 },
-                            { weight: "2G", price: 130 },
+                            { weight: "1G", price: 60 },
+                            { weight: "2G", price: 110 },
+                            { weight: "5G", price: 250 },
                         ]
                     },
       ]
@@ -361,9 +367,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         "video": "VideoSR.mov",
                         "description": `🏆 CALI TOPSHELF`,
                         "tarifs": [
-                            { weight: "3.5g", price: 120 },
-                            { weight: "7g", price: 220 },
-                            { weight: "10.5g", price: 300 },
+                            { weight: "3.5g", price: 100 },
                         ]
                     },
       ]
@@ -412,11 +416,53 @@ document.addEventListener('DOMContentLoaded', () => {
     {name:'Instagram', url:'https://www.instagram.com/back_packstash?igsh=NDRhZjA2MzJrbWh0',cls:'instagram',icon:'◎'},
     {name:'ShowRoom Instagram', url:'https://www.instagram.com/showroom.backpack?psln=MXdjM2dpYzAzM2Y5aQ==',cls:'instagram',icon:'◎'}
   ];
-  // Codes d'origine conservés ; seuls les articles promoEligible en bénéficient.
+  // Codes promo : ACTUPLUG33 est actualisé à -20 € une fois par client.
+  // BACKPACK10 conserve son comportement antérieur, sans cumul de codes.
   const validPromoCodes = {
-    ACTUPLUG33:{type:'fixed',value:10,appliesTo:'eligible',cumulative:false},
+    ACTUPLUG33:{type:'fixed',value:20,appliesTo:'all',cumulative:false,oneTime:true},
     BACKPACK10:{type:'fixed',value:10,appliesTo:'eligible',cumulative:false}
   };
+  // L'utilisation unique est validée et enregistrée sur le VPS, jamais en localStorage.
+  const createOrderId = () => (window.crypto?.randomUUID?.() ||
+    `bp-${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`);
+  let promoOrderId = createOrderId();
+  let promoReceipt = null;
+  let promoTelegramUserId = null;
+  let redeemedOrderMessage = null;
+  let promoBusy = false;
+
+  async function promoRequest(action, data = {}) {
+    if (!tg?.initData) throw new Error('Ouvre la boutique depuis le bouton du bot Telegram pour utiliser ACTUPLUG33.');
+    if (PROMO_API_BASE.includes('TON-DOMAINE-PROMO')) {
+      throw new Error('Promo non configurée : l’adresse HTTPS de l’API doit être renseignée dans script.js.');
+    }
+    let response;
+    try {
+      response = await fetch(`${PROMO_API_BASE.replace(/\/$/, '')}/api/promo/${action}`, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ initData: tg.initData, code:'ACTUPLUG33', ...data }),
+        cache:'no-store'
+      });
+    } catch (_) {
+      throw new Error('Vérification indisponible. Réessaie lorsque la connexion sera rétablie.');
+    }
+    let result;
+    try { result = await response.json(); } catch (_) { throw new Error('Réponse invalide du serveur promo.'); }
+    if (!response.ok || !result.ok) throw new Error(result.message || 'Impossible de vérifier le code promo.');
+    return result;
+  }
+  function invalidateFinishedOrder() {
+    if (!promoReceipt) return;
+    promoReceipt = null;
+    promoTelegramUserId = null;
+    redeemedOrderMessage = null;
+    promoOrderId = createOrderId();
+    if (appliedPromo === 'ACTUPLUG33') appliedPromo = null;
+    notify('La promo a déjà été enregistrée pour la commande précédente.');
+  }
+  function promoDisplay(code, discount) {
+    return `✓ ${code} · −${money(discount)}${validPromoCodes[code]?.oneTime ? ' · utilisation unique' : ''}`;
+  }
   let activeFarm = null;
   let activeType = null; // Pour les farms organisées par type (Clean Sift et Backpack).
   let activeProduct = null;
@@ -631,6 +677,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const existing=cart.find(item=>item.key===key);
     if(existing) existing.quantity++;
     else cart.push({key,productId:id,name:product.name,image:product.image || 'LogoReel.png',weight,unitPrice:Number(tarif.price),quantity:1});
+    invalidateFinishedOrder();
     updateCartBadge();vibrate();notify('Ajouté au panier ✓');
   }
   function calculateTotals() {
@@ -647,11 +694,63 @@ document.addEventListener('DOMContentLoaded', () => {
     discount=Math.min(subtotal,discount);
     return {subtotal,discount,total:subtotal-discount,quantity:cart.reduce((sum,item)=>sum+item.quantity,0)};
   }
+  function refreshCartPromo() {
+    const totals = calculateTotals();
+    const showing = Boolean(appliedPromo);
+    $('cart-promo-input-container').style.display = showing ? 'none' : 'flex';
+    $('cart-promo-applied-container').style.display = showing ? 'flex' : 'none';
+    $('cart-promo-applied-text').textContent = showing ? promoDisplay(appliedPromo, totals.discount) : '';
+    $('cart-subtotal-price').textContent = money(totals.subtotal);
+    $('cart-discount-row').style.display = totals.discount > 0 ? 'flex' : 'none';
+    $('cart-discount-price').textContent = `− ${money(totals.discount)}`;
+    $('cart-total-price').textContent = money(totals.total);
+    const notice = $('cart-promo-one-time-note');
+    if (notice) notice.hidden = appliedPromo !== 'ACTUPLUG33';
+  }
+  async function applyPromotion(rawCode) {
+    const code = String(rawCode || '').trim().toUpperCase();
+    const promo = validPromoCodes[code];
+    if (!promo) { notify('Code promo invalide.'); vibrate('error'); return; }
+    if (!cart.length) { notify('Ton panier est vide.'); return; }
+    const eligible = cart.some(item => promo.appliesTo === 'all' || findProduct(item.productId)?.promoEligible);
+    if (!eligible) { notify('Ce code ne s’applique pas aux articles du panier.'); return; }
+    if (promoBusy) return;
+    if (code === 'ACTUPLUG33') {
+      promoBusy = true;
+      try {
+        const result = await promoRequest('check');
+        if (result.used) {
+          notify('ACTUPLUG33 a déjà été utilisé par ce compte Telegram.');
+          vibrate('error'); return;
+        }
+      } catch (error) { notify(error.message); vibrate('error'); return; }
+      finally { promoBusy = false; }
+    }
+    appliedPromo = code;
+    promoReceipt = null;
+    redeemedOrderMessage = null;
+    promoOrderId = createOrderId();
+    notify(`${code} appliqué : −${money(calculateTotals().discount)} ✓`);
+    vibrate();
+    if ($('page-confirmation').classList.contains('active')) confirmationPage();
+    else cartPage();
+  }
+  function removePromotion() {
+    if (promoReceipt && appliedPromo === 'ACTUPLUG33') {
+      notify('Attention : ACTUPLUG33 est déjà enregistré et ne peut pas être récupéré.');
+    }
+    appliedPromo = null;
+    promoReceipt = null;
+    redeemedOrderMessage = null;
+    promoOrderId = createOrderId();
+    if ($('page-confirmation').classList.contains('active')) confirmationPage();
+    else cartPage();
+  }
   function cartPage() {
     const list=$('cart-items-container');
     list.innerHTML=cart.length ? cart.map(item => `<div class="cart-item"><img src="${safe(item.image)}" alt="${safe(item.name)}"><div class="cart-info"><h3>${safe(item.name)}</h3><p>${safe(item.weight)} · ${money(item.unitPrice)} / unité</p><strong>${money(item.quantity*item.unitPrice)}</strong></div><div class="quantity-selector"><button class="quantity-btn" data-qty="minus" data-key="${safe(item.key)}" aria-label="Diminuer">−</button><span>${item.quantity}</span><button class="quantity-btn" data-qty="plus" data-key="${safe(item.key)}" aria-label="Augmenter">+</button></div></div>`).join('')
     : `<div class="empty-state"><div class="empty-icon">🎒</div><h3>Ton panier est vide.</h3><p>Explore les trois farms pour retrouver leurs sélections.</p><button id="empty-cart-back" class="btn btn-red">Voir les farms ↗</button></div>`;
-    $('cart-total-price').textContent=money(calculateTotals().subtotal);
+    refreshCartPromo();
     $('checkout-button').disabled=cart.length===0;
     navigate('page-cart');
   }
@@ -663,7 +762,9 @@ document.addEventListener('DOMContentLoaded', () => {
     $('confirmation-items-list').innerHTML=cart.map(item=>`<div class="review-item"><span>${safe(item.name)}<br><span class="muted">${item.quantity} × ${safe(item.weight)} · ${money(item.unitPrice)}</span></span><strong>${money(item.quantity*item.unitPrice)}</strong></div>`).join('');
     $('promo-input-container').style.display=appliedPromo?'none':'flex';
     $('promo-applied-container').style.display=appliedPromo?'flex':'none';
-    $('promo-applied-text').textContent=appliedPromo?`Code ${appliedPromo} appliqué`:'';
+    $('promo-applied-text').textContent=appliedPromo?promoDisplay(appliedPromo, t.discount):'';
+    const promoNote = $('confirmation-promo-one-time-note');
+    if (promoNote) promoNote.hidden = appliedPromo !== 'ACTUPLUG33';
     $('confirmation-summary').innerHTML=`<div class="summary-line"><span>Sous-total</span><span>${money(t.subtotal)}</span></div>${t.discount>0?`<div class="summary-line discount-label"><span>Réduction ${safe(appliedPromo)}</span><span>− ${money(t.discount)}</span></div>`:''}<div class="summary-line total"><span>TOTAL FINAL</span><strong>${money(t.total)}</strong></div>`;
     document.querySelectorAll('.payment-btn').forEach(btn=>btn.classList.toggle('active',btn.dataset.method===paymentMethod));
     navigate('page-confirmation');
@@ -675,6 +776,10 @@ document.addEventListener('DOMContentLoaded', () => {
     cart.forEach((item,i)=>lines.push(`${i+1}. ${item.name}`,`   ${item.quantity} × ${item.weight} — ${money(item.unitPrice)}`,`   Sous-total : ${money(item.unitPrice*item.quantity)}`));
     lines.push('',`Sous-total : ${money(t.subtotal)}`);
     if(t.discount>0) lines.push(`Réduction (${appliedPromo}) : − ${money(t.discount)}`);
+    if(appliedPromo === 'ACTUPLUG33' && promoReceipt) {
+      lines.push(`🎟️ Code ACTUPLUG33 enregistré automatiquement : ${promoReceipt}`);
+      lines.push(`ID Telegram vérifié : ${promoTelegramUserId}`);
+    }
     lines.push(`TOTAL : ${money(t.total)}`,'','Livraison : à convenir','Merci de confirmer cette commande.');
     return lines.join('\n');
   }
@@ -688,29 +793,65 @@ document.addEventListener('DOMContentLoaded', () => {
       vibrate();notify('Récapitulatif copié ✓');
     } catch(_) {notify('Copie impossible sur cet appareil.');}
   }
-  function sendTelegramOrder() {
-    if (!cart.length) { notify('Ton panier est vide.'); return; }
-    const message = formatOrderMessage();
-    const base = ORDER_TELEGRAM_URL;
-
-    // Lien officiel Telegram : le paramètre text remplit le brouillon
-    // de la conversation, sans envoyer de message sans accord du client.
-    const canPrefill = Array.from(message).length <= 3900;
-    const url = canPrefill ? `${base}?text=${encodeURIComponent(message)}` : base;
-    if (!canPrefill) {
-      copyText(message);
-      notify('Commande trop longue pour un lien : copie-la et colle-la dans Telegram.');
+  async function prepareOrderMessage() {
+    if (!cart.length) throw new Error('Ton panier est vide.');
+    if (appliedPromo !== 'ACTUPLUG33') return formatOrderMessage();
+    if (redeemedOrderMessage) return redeemedOrderMessage;
+    const totals = calculateTotals();
+    const result = await promoRequest('redeem', { orderId: promoOrderId, subtotal: totals.subtotal });
+    if (Math.abs(result.discount - totals.discount) > .01) {
+      throw new Error('Incohérence de réduction. Actualise la boutique et réessaie.');
     }
-
-    try {
-      if (tg?.openTelegramLink) tg.openTelegramLink(url);
-      else window.location.href = url;
-    } catch (_) {
-      try { window.location.href = url; }
-      catch (_) { notify('Impossible d’ouvrir Telegram. Utilise « Copier le récapitulatif ».'); }
-    }
+    promoReceipt = result.receipt;
+    promoTelegramUserId = result.user_id;
+    redeemedOrderMessage = formatOrderMessage();
+    notify('Code ACTUPLUG33 enregistré pour ton compte Telegram ✓');
+    return redeemedOrderMessage;
   }
 
+  async function sendTelegramOrder() {
+    if (promoBusy) return;
+    promoBusy = true;
+    const button = $('confirm-order-button');
+    if (button) button.disabled = true;
+    try {
+      // On marque le code lors de ce clic : AUCUNE validation admin.
+      const message = await prepareOrderMessage();
+      const base = ORDER_TELEGRAM_URL;
+      const canPrefill = Array.from(message).length <= 3900;
+      const url = canPrefill ? `${base}?text=${encodeURIComponent(message)}` : base;
+      const manualLink = $('manual-telegram-link');
+      if (manualLink) { manualLink.href = url; manualLink.hidden = false; }
+      if (!canPrefill) { await copyText(message); notify('Message long : colle-le dans la conversation Telegram.'); }
+      try {
+        if (tg?.openTelegramLink) tg.openTelegramLink(url);
+        else window.location.href = url;
+      } catch (_) {
+        notify('Utilise le lien « Ouvrir Telegram » affiché sous le bouton.');
+      }
+    } catch (error) {
+      notify(error.message || 'La promo n’a pas pu être enregistrée. Aucune commande ouverte.');
+      vibrate('error');
+      if (String(error.message).includes('déjà utilisé')) {
+        appliedPromo = null;
+        promoReceipt = null;
+        redeemedOrderMessage = null;
+        confirmationPage();
+      }
+    } finally { promoBusy = false; if (button) button.disabled = false; }
+  }
+
+  async function copyOrderMessage() {
+    if (promoBusy) return;
+    promoBusy = true;
+    try {
+      const message = await prepareOrderMessage();
+      await copyText(message);
+    } catch (error) {
+      notify(error.message || 'Impossible de valider la commande.');
+      vibrate('error');
+    } finally { promoBusy = false; }
+  }
   function setupTelegramCheckoutUI() {
     const button = $('confirm-order-button');
     if (!button) return;
@@ -773,24 +914,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const productCard=closest('[data-product-id]');if(productCard){openProduct(productCard.dataset.productId);return;}
     if(closest('#back-to-products')){if(activeFarm){renderFarmCollection();navigate('page-farm');}else navigate('page-home');return;}
     const addBtn=closest('[data-add-id]');if(addBtn){addToCart(addBtn.dataset.addId,addBtn.dataset.addWeight);return;}
-    const qtyBtn=closest('[data-qty]');if(qtyBtn){const item=cart.find(row=>row.key===qtyBtn.dataset.key);if(item){item.quantity+=qtyBtn.dataset.qty==='plus'?1:-1;if(item.quantity<=0)cart=cart.filter(row=>row!==item);updateCartBadge();cartPage();}return;}
+    const qtyBtn=closest('[data-qty]');if(qtyBtn){const item=cart.find(row=>row.key===qtyBtn.dataset.key);if(item){item.quantity+=qtyBtn.dataset.qty==='plus'?1:-1;if(item.quantity<=0)cart=cart.filter(row=>row!==item);invalidateFinishedOrder();updateCartBadge();cartPage();}return;}
     if(closest('#checkout-button')){confirmationPage();return;}
     if(closest('#confirmation-modify-order')){cartPage();return;}
-    if(closest('#apply-promo-btn')){
-      const code=$('promo-code-input').value.trim().toUpperCase();
-      if(!validPromoCodes[code]){notify('Code promo invalide.');vibrate('error');return;}
-      const eligible=cart.some(item=>validPromoCodes[code].appliesTo==='all' || findProduct(item.productId)?.promoEligible);
-      if(!eligible){notify('Ce code ne s’applique pas aux articles du panier.');return;}
-      appliedPromo=code;notify('Code promo appliqué ✓');vibrate();confirmationPage();return;
-    }
-    if(closest('#remove-promo-btn')){appliedPromo=null;confirmationPage();return;}
-    const pay=closest('.payment-btn');if(pay){paymentMethod=pay.dataset.method;document.querySelectorAll('.payment-btn').forEach(b=>b.classList.toggle('active',b===pay));return;}
+    if(closest('#apply-promo-btn')){applyPromotion($('promo-code-input').value);return;}
+    if(closest('#cart-apply-promo-btn')){applyPromotion($('cart-promo-code-input').value);return;}
+    if(closest('#remove-promo-btn') || closest('#cart-remove-promo-btn')){removePromotion();return;}
+    const pay=closest('.payment-btn');if(pay){if (pay.dataset.method !== paymentMethod) invalidateFinishedOrder();paymentMethod=pay.dataset.method;document.querySelectorAll('.payment-btn').forEach(b=>b.classList.toggle('active',b===pay));return;}
     if(closest('#confirm-order-button')){sendTelegramOrder();return;}
-    if(closest('#copy-order-btn')){copyText(formatOrderMessage());return;}
+    if(closest('#copy-order-btn')){copyOrderMessage();return;}
     const acc=closest('.accordion-header');if(acc){const row=acc.closest('.info-item');const open=!row.classList.contains('active');document.querySelectorAll('.info-item').forEach(el=>{el.classList.remove('active');el.querySelector('.accordion-header')?.setAttribute('aria-expanded','false');});row.classList.toggle('active',open);acc.setAttribute('aria-expanded',String(open));return;}
     if(closest('.close-modal') || closest('#image-modal') && !closest('#img-in-modal')){$('image-modal').classList.remove('show');$('image-modal').setAttribute('aria-hidden','true');return;}
   });
   document.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && (event.target.id === 'cart-promo-code-input' || event.target.id === 'promo-code-input')) {
+      event.preventDefault(); applyPromotion(event.target.value); return;
+    }
     if (!event.target.matches?.('.bp-gallery-track')) return;
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();

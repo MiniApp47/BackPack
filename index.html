@@ -13,6 +13,7 @@
         href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=DM+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>#manual-telegram-link[hidden]{display:none!important}</style>
     <style>
         :root {
             --bg: #0b0b0d;
@@ -885,6 +886,22 @@
         .discount-label {
             color: #ff7f86
         }
+
+        #cart-promo-applied-container,
+        #promo-applied-container {
+            border: 1px solid #f0222e55;
+            border-radius: 12px;
+            background: #3a151b;
+            padding: 10px 12px;
+        }
+
+        #cart-promo-applied-text,
+        #promo-applied-text { font-size: 12px; line-height: 1.5; }
+
+        #cart-discount-price { color: #ff7f86; }
+
+        #cart-promo-one-time-note[hidden],
+        #confirmation-promo-one-time-note[hidden] { display:none; }
 
         .payment-options {
             display: grid;
@@ -2512,8 +2529,19 @@
                 </div>
                 <div class="cart-list" id="cart-items-container"></div>
                 <div class="panel" style="margin-top:16px">
-                    <div class="total-line"><span>Total du panier</span><strong id="cart-total-price">0,00 €</strong>
+                    <div class="checkout-title" style="margin-top:0">🎟️ Code promo</div>
+                    <div id="cart-promo-input-container" class="promo-row">
+                        <input class="text-input" id="cart-promo-code-input" placeholder="Entre ton code promo" autocomplete="off" autocapitalize="characters">
+                        <button id="cart-apply-promo-btn" class="btn btn-quiet" type="button">Appliquer</button>
                     </div>
+                    <div id="cart-promo-applied-container" class="promo-row" style="display:none;align-items:center;justify-content:space-between;gap:12px">
+                        <strong id="cart-promo-applied-text" class="discount-label"></strong>
+                        <button id="cart-remove-promo-btn" class="btn btn-quiet" aria-label="Retirer le code promo" type="button">×</button>
+                    </div>
+                    <p class="small-note" id="cart-promo-one-time-note" hidden>🎁 ACTUPLUG33 : réduction de 20 € sur ta commande, une seule fois par client. Le code est consommé automatiquement au clic sur « Envoyer » ou « Copier ».</p>
+                    <div class="summary-line" style="margin-top:14px"><span>Sous-total</span><span id="cart-subtotal-price">0,00 €</span></div>
+                    <div class="summary-line discount-label" id="cart-discount-row" style="display:none"><span>Réduction promo</span><strong id="cart-discount-price">− 0,00 €</strong></div>
+                    <div class="total-line" style="border-top:1px solid #ffffff24;padding-top:13px;margin-top:8px"><span>Total après promo</span><strong id="cart-total-price">0,00 €</strong></div>
                     <div class="actions-stack"><button class="btn btn-red btn-block" id="checkout-button">Continuer
                             →</button><button class="btn btn-quiet btn-block" id="cart-continue-shopping">Retour aux
                             farms</button></div>
@@ -2540,6 +2568,7 @@
                         style="display:none;align-items:center;justify-content:space-between"><strong
                             id="promo-applied-text" class="discount-label"></strong><button id="remove-promo-btn"
                             class="btn btn-quiet" aria-label="Supprimer le code">×</button></div>
+                    <p class="small-note" id="confirmation-promo-one-time-note" hidden>🎁 ACTUPLUG33 : −20 € une seule fois par client. Enregistrement automatique à la préparation de la commande, même sans envoi du message.</p>
                     <div class="checkout-title">Paiement</div>
                     <div class="payment-options"><button class="payment-btn active" data-method="Espèce">💵
                             Espèce</button><button class="payment-btn" data-method="Crypto">₿ Crypto</button></div>
@@ -2554,6 +2583,8 @@
                         class="btn btn-quiet btn-block">Copier le récapitulatif</button><button
                         id="confirmation-modify-order" class="btn btn-quiet btn-block">← Modifier ma sélection</button>
                 </div>
+                <a id="manual-telegram-link" class="btn btn-quiet btn-block" href="https://t.me/BP_OWNER" hidden
+                   style="margin-top:12px;" target="_blank" rel="noopener noreferrer">↗ Ouvrir Telegram si rien ne se passe</a>
             </div>
         </section>
         <section id="page-info" class="page">
@@ -2619,7 +2650,7 @@
             aria-label="Fermer l'image">×</button><img class="modal-content" id="img-in-modal"
             alt="Avis en grand format"></div>
     <div id="notification-toast" role="status" aria-live="polite"></div>
-    <script src="script.js?v=6.5-telegram-bp-owner-20261127"></script>
+    <script src="script.js?v=7.1-promo-telegram-id-vps-20261205"></script>
 </body>
 
 </html>
